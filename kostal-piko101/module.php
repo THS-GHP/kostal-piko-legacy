@@ -184,23 +184,27 @@ class Piko101Legacy extends IPSModule
             $ensS   = (int) $fields[$n - 2];
             $err    = (int) $fields[$n - 3];
 
-            if ($err !== 0) {
+            // Semantische Pruefung: echte Fehlercodes liegen im Bereich 1..500.
+            // Groessere Werte sind Status-/Zustandsspalten des WR, keine Fehler.
+            $errValid = ($err > 0 && $err <= 500);
+            $ensValid = ($ensErr > 0 && $ensErr <= 500);
+
+            if ($errValid) {
                 $newError = $err;
             }
-            if ($ensErr !== 0) {
+            if ($ensValid) {
                 $newEnsError = $ensErr;
             }
             // Zeitstempel (Unix) des Fehlers sichern
-            if (($err !== 0 || $ensErr !== 0) && isset($fields[0]) && is_numeric($fields[0])) {
+            if (($errValid || $ensValid) && isset($fields[0]) && is_numeric($fields[0])) {
                 $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' Err=' . $err . ' ENS=' . $ensErr . ' ENS-S=' . $ensS;
             }
         }
 
         // Werte übernehmen: Letzter Fehler "gewinnt"
-        if ($newError !== null) {
-            $this->SetValue('errorCode', $newError);
-            $this->SetValue('errorText', $this->ErrorText($newError));
-        }
+        // Kein neuer Fehler -> Fehlercode zuruecksetzen (0 = alles ok)
+        $this->SetValue('errorCode', $newError ?? 0);
+        $this->SetValue('errorText', ($newError !== null) ? $this->ErrorText($newError) : '');
         if ($newEnsError !== null) {
             $this->SetValue('ensError', $newEnsError);
         }
@@ -226,14 +230,24 @@ class Piko101Legacy extends IPSModule
         $password = $this->ReadPropertyString('password');
 
         $url = 'http://' . rawurlencode($user) . ':' . rawurlencode($password) . '@' . $host . '/' . $page;
-        $context = stream_context_create(['http' => ['timeout' => 10, 'ignore_errors' => true]]);
-        $data = @file_get_contents($url, false, $context);
+        $context = stream_context_create(['http' => ['timeout' => 5, 'ignore_errors' => true]]);
 
-        if ($data === false || strlen($data) < 50) {
-            $this->SendDebug('FetchPage', $page . ' nicht abrufbar (' . $host . ')', 0);
-            return false;
+        // Alter Piko-Webserver: antwortet haeufig mit "service busy".
+        // -> bis zu 3 Versuche im Abstand von 2 Sekunden.
+        for ($try = 1; $try <= 3; $try++) {
+            $data = @file_get_contents($url, false, $context);
+            if ($data !== false && strlen($data) >= 50
+                && stripos($data, 'service busy') === false
+                && stripos($data, 'nicht verf') === false) {
+                return $data;
+            }
+            if ($try < 3) {
+                $this->SendDebug('FetchPage', $page . ': WR beschaeftigt, Versuch ' . $try . '/3...', 0);
+                sleep(2);
+            }
         }
-        return $data;
+        $this->SendDebug('FetchPage', $page . ' nicht abrufbar (' . $host . ')', 0);
+        return false;
     }
 
     /**
