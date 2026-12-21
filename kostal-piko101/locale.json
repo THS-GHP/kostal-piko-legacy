@@ -1,8 +1,0 @@
-{
-    "status": {
-        "102": "Instanz ist aktiv",
-        "201": "Host/IP nicht konfiguriert",
-        "204": "Wechselrichter nicht erreichbar",
-        "205": "Antwort des Wechselrichters nicht interpretierbar (Login prüfen)"
-    }
-}
