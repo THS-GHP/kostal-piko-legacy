@@ -286,14 +286,7 @@ class Piko101Legacy extends IPSModule
         $this->SetValue($ident, $value);
     }
 
-    private function SetValue(string $ident, $value)
-    {
-        $vid = @$this->GetIDForIdent($ident);
-        if ($vid !== false) {
-            parent::SetValue($ident, $value);
-        }
-    }
-
+    
     private function ErrorText(int $code): string
     {
         if (isset(self::$errorTexts[$code])) {
