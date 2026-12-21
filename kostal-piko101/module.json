@@ -3,10 +3,13 @@
     "name": "PIKO 10.1 (Legacy)",
     "type": 3,
     "vendor": "Kostal (Legacy)",
-    "aliases": ["PIKO 10.1 Legacy", "Kostal Piko 10.1"],
+    "aliases": [
+        "PIKO 10.1 Legacy",
+        "Kostal Piko 10.1"
+    ],
     "parentRequirements": [],
     "childRequirements": [],
     "implemented": [],
     "prefix": "KPL101",
-    "url": "https://github.com/example/Kostal-Piko-Legacy"
+    "url": "https://github.com/THS-GHP/kostal-piko-legacy"
 }

@@ -118,7 +118,7 @@ class Piko101Legacy extends IPSModule
         // Status (Einspeisung MPP, Warten, Leerlauf, Störung, ...)
         $status = $this->ExtractValue($html, 'Status</td>', 33);
         if ($status !== null) {
-            $this->SetValue('powerStatus', ($status === 'x x x') ? 'unbekannt' : trim((string)$status));
+            $this->SetValue('powerStatus', ($status === 'x x x') ? 'unbekannt' : trim((string) $status));
         }
         // Gesamtertrag / Tagesertrag
         $this->SetFloat('outputAll', $this->ExtractValue($html, 'Gesamtenergie</td>', 70));
@@ -160,7 +160,7 @@ class Piko101Legacy extends IPSModule
         $lastLines = $this->ReadAttributeInteger('LastLogLines');
 
         if ($lineCount < $lastLines) {
-            // Log wurde vom WR gekürzt/rotiert -> alles neu auswerten wäre zu laut, nur Zähler aktualisieren
+            // Log wurde vom WR gekürzt/rotiert -> nur Zähler anpassen, nicht alles neu alarmieren
             $this->SendDebug('UpdateLog', 'Log kleiner als vorher (' . $lineCount . ' < ' . $lastLines . '), Rotation angenommen', 0);
             $lastLines = $lineCount - 1;
         }
@@ -180,9 +180,9 @@ class Piko101Legacy extends IPSModule
                 continue;
             }
 
-            $ensErr = (int)$fields[$n - 1];
-            $ensS   = (int)$fields[$n - 2];
-            $err    = (int)$fields[$n - 3];
+            $ensErr = (int) $fields[$n - 1];
+            $ensS   = (int) $fields[$n - 2];
+            $err    = (int) $fields[$n - 3];
 
             if ($err !== 0) {
                 $newError = $err;
@@ -192,11 +192,11 @@ class Piko101Legacy extends IPSModule
             }
             // Zeitstempel (Unix) des Fehlers sichern
             if (($err !== 0 || $ensErr !== 0) && isset($fields[0]) && is_numeric($fields[0])) {
-                $newEvent = date('d.m.Y H:i:s', (int)$fields[0]) . ' Err=' . $err . ' ENS=' . $ensErr . ' ENS-S=' . $ensS;
+                $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' Err=' . $err . ' ENS=' . $ensErr . ' ENS-S=' . $ensS;
             }
         }
 
-        // Werte übernehmen: Letzter Fehler "gewinnt", Rücksetzen wenn Log fehlerfrei weiterläuft
+        // Werte übernehmen: Letzter Fehler "gewinnt"
         if ($newError !== null) {
             $this->SetValue('errorCode', $newError);
             $this->SetValue('errorText', $this->ErrorText($newError));
@@ -258,17 +258,15 @@ class Piko101Legacy extends IPSModule
      */
     private function ChainFloat(string $html, int $startPos, string $needle, int $offset, string $ident)
     {
+        $pos1 = strpos($html, $needle, $startPos);
+        if ($pos1 === false) {
+            return $startPos;
+        }
         $raw = $this->ExtractValue($html, $needle, $offset, $startPos);
         if ($raw !== null) {
-            $value = str_replace(['.', ','], ['.', '.'], $raw);
-            $this->SetFloat($ident, $value);
-            // Nächste Suche hinter diesem Treffer fortsetzen
-            $pos1 = strpos($html, $needle, $startPos);
-            if ($pos1 !== false) {
-                return $pos1 + strlen($needle);
-            }
+            $this->SetFloat($ident, $raw);
         }
-        return $startPos;
+        return $pos1 + strlen($needle);
     }
 
     private function SetFloat(string $ident, $raw)
@@ -276,17 +274,16 @@ class Piko101Legacy extends IPSModule
         if ($raw === null) {
             return;
         }
-        $raw = trim((string)$raw);
+        $raw = trim((string) $raw);
         if ($raw === '' || $raw === 'x x x') {
             $value = 0.0;
         } else {
             // Deutsches Dezimalkomma in Punkt umwandeln
-            $value = (float)str_replace(',', '.', $raw);
+            $value = (float) str_replace(',', '.', $raw);
         }
         $this->SetValue($ident, $value);
     }
 
-    
     private function ErrorText(int $code): string
     {
         if (isset(self::$errorTexts[$code])) {
@@ -302,12 +299,12 @@ class Piko101Legacy extends IPSModule
     private function DecodeEventLine(array $fields): string
     {
         $n = count($fields);
-        $time = (isset($fields[0]) && is_numeric($fields[0])) ? date('d.m.Y H:i:s', (int)$fields[0]) : 'unbekannte Zeit';
-        $code = ($n >= 3) ? trim((string)$fields[$n - 3]) : '';
+        $time = (isset($fields[0]) && is_numeric($fields[0])) ? date('d.m.Y H:i:s', (int) $fields[0]) : 'unbekannte Zeit';
+        $code = ($n >= 3) ? trim((string) $fields[$n - 3]) : '';
         $codeNum = $this->EventCodeToNumber($code);
         $text = $time . ' Ereignis ' . $code;
         if ($codeNum !== null) {
-            $text .= ' (Fehler ' . $codeNum . ': ' . strip_tags($this->ErrorText($codeNum)) . ')';
+            $text .= ' (Fehler ' . $codeNum . ': ' . $this->ErrorText($codeNum) . ')';
         }
         return $text;
     }
@@ -325,7 +322,7 @@ class Piko101Legacy extends IPSModule
         if (strlen($digits) > 4) {
             $digits = substr($digits, -4); // "80000300" -> "0300"
         }
-        return (int)$digits;
+        return (int) $digits;
     }
 
     /**
@@ -338,9 +335,9 @@ class Piko101Legacy extends IPSModule
             $n = count($fields);
             // Ereigniszeilen: letztes Feld ist der Isolationswiderstand in kOhm
             if ($n >= 4 && $n < 20 && is_numeric($fields[$n - 1])) {
-                $code = trim((string)$fields[$n - 3]);
+                $code = trim((string) $fields[$n - 3]);
                 if (preg_match('/h$/u', $code)) {
-                    return (float)$fields[$n - 1];
+                    return (float) $fields[$n - 1];
                 }
             }
         }
