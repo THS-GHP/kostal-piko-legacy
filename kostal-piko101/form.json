@@ -1,0 +1,45 @@
+{
+    "elements": [
+        {
+            "type": "ValidationTextBox",
+            "name": "host",
+            "caption": "Host / IP"
+        },
+        {
+            "type": "ValidationTextBox",
+            "name": "user",
+            "caption": "Benutzername"
+        },
+        {
+            "type": "PasswordTextBox",
+            "name": "password",
+            "caption": "Passwort"
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "statusTimer",
+            "caption": "Live-Daten Intervall (Sekunden)",
+            "min": 5,
+            "max": 3600
+        },
+        {
+            "type": "NumberSpinner",
+            "name": "logTimer",
+            "caption": "Fehler-/Logdaten Intervall (Sekunden)",
+            "min": 30,
+            "max": 3600
+        }
+    ],
+    "actions": [
+        {
+            "type": "Button",
+            "label": "Live-Werte jetzt abfragen",
+            "onClick": "KPL101_UpdateStatus($id);"
+        },
+        {
+            "type": "Button",
+            "label": "Fehlerdaten jetzt abfragen",
+            "onClick": "KPL101_UpdateLog($id);"
+        }
+    ]
+}
