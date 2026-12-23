@@ -169,6 +169,13 @@ class Piko101Legacy extends IPSModule
         $newEnsError = null;
         $newEvent = null;
 
+        // Erstabruf: nur die letzten 96 Zeilen (= 24 h bei 15-Min-Intervall) bewerten,
+        // damit das historische Archiv keine Fehlalarme ausloest.
+        if ($lastLines == 0 && $lineCount > 96) {
+            $lastLines = $lineCount - 96;
+            $this->SendDebug('UpdateLog', 'Erstabruf: bewerte nur letzte 96 Zeilen', 0);
+        }
+
         // Zeilen mit allen Spalten enden mit: ..., AC S, Err, ENS S, ENS Err
         for ($i = max(0, $lastLines); $i < $lineCount; $i++) {
             $fields = preg_split('/\t+/', $lines[$i]);
@@ -177,27 +184,27 @@ class Piko101Legacy extends IPSModule
             if ($n < 20) {
                 // Spaltenarme Zeile = Ereigniseintrag (Zeit, Code, Zähler, Iso R)
                 $newEvent = $this->DecodeEventLine($fields);
+                $codeNum = ($n >= 2) ? $this->EventCodeToNumber(trim((string) $fields[1])) : null;
+                if ($codeNum !== null && $codeNum > 0) {
+                    $newEnsError = $codeNum;
+                }
                 continue;
             }
 
-            $ensErr = (int) $fields[$n - 1];
-            $ensS   = (int) $fields[$n - 2];
-            $err    = (int) $fields[$n - 3];
+            // Reale Struktur der LogDaten.dat (verifiziert 12/2026):
+            // Messzeilen (38 Felder): ..., Ain4, AC S, Err  -> Err = LETZTES Feld
+            $err = (int) $fields[$n - 1];
+            $acS = (int) $fields[$n - 2];
 
             // Semantische Pruefung: echte Fehlercodes liegen im Bereich 1..500.
-            // Groessere Werte sind Status-/Zustandsspalten des WR, keine Fehler.
-            $errValid = ($err > 0 && $err <= 500);
-            $ensValid = ($ensErr > 0 && $ensErr <= 500);
-
-            if ($errValid) {
+            if ($err > 0 && $err <= 500) {
                 $newError = $err;
-            }
-            if ($ensValid) {
-                $newEnsError = $ensErr;
-            }
-            // Zeitstempel (Unix) des Fehlers sichern
-            if (($errValid || $ensValid) && isset($fields[0]) && is_numeric($fields[0])) {
-                $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' Err=' . $err . ' ENS=' . $ensErr . ' ENS-S=' . $ensS;
+                if (is_numeric($fields[0])) {
+                    $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' Err=' . $err . ' AC-S=' . $acS;
+                }
+            } elseif ($err > 500) {
+                // Grosse Werte (z.B. 33168) sind interne Zustaende, keine Fehler
+                $this->SendDebug('UpdateLog', 'Statuscode ignoriert: ' . $err, 0);
             }
         }
 

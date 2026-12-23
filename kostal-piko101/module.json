@@ -1,11 +1,10 @@
 {
     "id": "{304B9C4A-A725-4042-952A-24C223BD2C69}",
-    "name": "Piko101Legacy",
+    "name": "PIKO 10.1 (Legacy)",
     "type": 3,
     "vendor": "Kostal (Legacy)",
     "aliases": [
-        "PIKO 10.1 (Legacy)",
-        "PIKO 10.1",
+        "PIKO 10.1 Legacy",
         "Kostal Piko 10.1"
     ],
     "parentRequirements": [],
