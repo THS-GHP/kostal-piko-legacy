@@ -85,11 +85,13 @@ class Piko101Legacy extends IPSModule
         $this->RegisterVariableFloat('s3Current', $this->Translate('String 3 Strom'), '~Ampere', 16);
 
         // Fehlerdaten (LogDaten.dat)
+        $this->RegisterVariableFloat('gridFrequency', $this->Translate('Netzfrequenz'), '~Hertz', 19);
         $this->RegisterVariableInteger('errorCode', $this->Translate('Fehlercode'), '', 20);
         $this->RegisterVariableString('errorText', $this->Translate('Fehlertext'), '', 21);
         $this->RegisterVariableInteger('ensError', $this->Translate('ENS Fehlercode'), '', 22);
         $this->RegisterVariableFloat('isoResistance', $this->Translate('Isolationswiderstand'), 'KPL.kOhm', 23);
         $this->RegisterVariableString('lastEvent', $this->Translate('Letztes Ereignis'), '', 24);
+        $this->RegisterVariableString('ensErrorText', $this->Translate('ENS Fehlertext'), '', 25);
 
         $this->SetTimerInterval('StatusUpdateTimer', $this->ReadPropertyInteger('statusTimer') * 1000);
         $this->SetTimerInterval('LogUpdateTimer', $this->ReadPropertyInteger('logTimer') * 1000);
@@ -191,10 +193,20 @@ class Piko101Legacy extends IPSModule
                 continue;
             }
 
-            // Reale Struktur der LogDaten.dat (verifiziert 12/2026):
-            // Messzeilen (38 Felder): ..., Ain4, AC S, Err  -> Err = LETZTES Feld
-            $err = (int) $fields[$n - 1];
-            $acS = (int) $fields[$n - 2];
+            // Reale Struktur (verifiziert am Log vom 24.12.2026, 38 Felder je Messzeile):
+            // 0-basiert: 28=IAC F, 34=AC S, 35=Err, 36=ENS S, 37=ENS Err
+            $err    = ($n > 35) ? (int) $fields[35] : 0;
+            $acS    = ($n > 34) ? (int) $fields[34] : 0;
+            $ensS   = ($n > 36) ? (int) $fields[36] : 0;
+            $ensErr = ($n > 37) ? (int) $fields[37] : 0;
+
+            // Netzfrequenz aus Spalte 28 (z.B. 50.0 Hz)
+            if ($n > 28 && is_numeric(trim($fields[28]))) {
+                $freq = (float) trim($fields[28]);
+                if ($freq > 40 && $freq < 70) {
+                    $this->SetValue('gridFrequency', $freq);
+                }
+            }
 
             // Semantische Pruefung: echte Fehlercodes liegen im Bereich 1..500.
             if ($err > 0 && $err <= 500) {
@@ -203,8 +215,13 @@ class Piko101Legacy extends IPSModule
                     $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' Err=' . $err . ' AC-S=' . $acS;
                 }
             } elseif ($err > 500) {
-                // Grosse Werte (z.B. 33168) sind interne Zustaende, keine Fehler
                 $this->SendDebug('UpdateLog', 'Statuscode ignoriert: ' . $err, 0);
+            }
+            if ($ensErr > 0 && $ensErr <= 500) {
+                $newEnsError = $ensErr;
+                if ($newEvent === null && is_numeric($fields[0])) {
+                    $newEvent = date('d.m.Y H:i:s', (int) $fields[0]) . ' ENS-Err=' . $ensErr . ' ENS-S=' . $ensS;
+                }
             }
         }
 
@@ -215,6 +232,7 @@ class Piko101Legacy extends IPSModule
         if ($newEnsError !== null) {
             $this->SetValue('ensError', $newEnsError);
         }
+        $this->SetValue('ensErrorText', ($newEnsError !== null) ? $this->ErrorText($newEnsError) : '');
         if ($newEvent !== null) {
             $this->SetValue('lastEvent', $newEvent);
         }
