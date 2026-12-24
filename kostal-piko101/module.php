@@ -164,7 +164,7 @@ class Piko101Legacy extends IPSModule
         if ($lineCount < $lastLines) {
             // Log wurde vom WR gekürzt/rotiert -> nur Zähler anpassen, nicht alles neu alarmieren
             $this->SendDebug('UpdateLog', 'Log kleiner als vorher (' . $lineCount . ' < ' . $lastLines . '), Rotation angenommen', 0);
-            $lastLines = $lineCount - 1;
+            $lastLines = max(0, $lineCount - 96);   // letzte 24 h bewerten
         }
 
         $newError = null;
